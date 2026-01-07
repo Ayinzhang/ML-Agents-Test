@@ -6,6 +6,7 @@ public class Manager : MonoBehaviour
     public GameObject square, player, blinky, pinky, inky, clyde;
     public int[,] mapData = new int[width, height];
     public List<SpriteRenderer> spriteRenders = new();
+    public List<GameObject> dotObjects = new(); // 存储豆子对象
 
     const int width = 21, height = 27;
     List<string> rawData = new()
@@ -26,14 +27,22 @@ public class Manager : MonoBehaviour
         "000000001111100000000",
     };
 
-    void OnEnable()
+    void Awake()
     {
         player.GetComponent<PlayerAgent>().manager = this;
-        blinky.GetComponent<Enemy>().manager = this; pinky.GetComponent<Enemy>().manager = this;
-        inky.GetComponent<Enemy>().manager = this; clyde.GetComponent<Enemy>().manager = this;
-        for (int i = rawData.Count - 2; i >= 0; i--) rawData.Add(rawData[i]);
+        blinky.GetComponent<Enemy>().manager = this;
+        pinky.GetComponent<Enemy>().manager = this;
+        inky.GetComponent<Enemy>().manager = this;
+        clyde.GetComponent<Enemy>().manager = this;
 
-        spriteRenders.Clear(); int cnt = 0;
+        // 创建对称地图
+        for (int i = rawData.Count - 2; i >= 0; i--)
+            rawData.Add(rawData[i]);
+
+        spriteRenders.Clear();
+        dotObjects.Clear();
+
+        // 创建墙壁和豆子的GameObject
         for (int row = 0; row < height; row++)
         {
             string rowData = rawData[row];
@@ -43,28 +52,55 @@ public class Manager : MonoBehaviour
                 float posY = 0.5f * (-height / 2 + row);
                 Vector3 spawnPosition = new Vector3(posX, posY, 0f);
 
-                GameObject obj = Instantiate(square, transform); obj.transform.localPosition = spawnPosition;
+                GameObject obj = Instantiate(square, transform);
+                obj.transform.localPosition = spawnPosition;
                 SpriteRenderer sr = obj.GetComponent<SpriteRenderer>();
 
-                if (rowData[col] == '0')
+                // 根据地图数据设置对象
+                if (rowData[col] == '0') // 豆子
                 {
                     obj.transform.localScale = new Vector3(0.1f, 0.1f, 0.1f);
-                    sr.color = Color.yellow; cnt++;
+                    sr.color = Color.yellow;
+                    obj.name = $"Dot_{col}_{row}";
+                    dotObjects.Add(obj);
                 }
-                else { obj.transform.localScale = new Vector3(0.5f, 0.5f, 0.5f); sr.color = Color.white; }
-                spriteRenders.Add(sr); mapData[col, row] = rowData[col] - '0';
+                else if (rowData[col] == '1') // 墙壁
+                {
+                    obj.transform.localScale = new Vector3(0.5f, 0.5f, 0.5f);
+                    sr.color = Color.white;
+                    obj.name = $"Wall_{col}_{row}";
+                }
+                else // 空路径
+                {
+                    obj.transform.localScale = Vector3.zero;
+                    obj.name = $"Empty_{col}_{row}";
+                }
+
+                spriteRenders.Add(sr);
+                mapData[col, row] = rowData[col] - '0';
             }
         }
+
+        // 设置玩家和幽灵的标签
+        player.name = "Player";
+        blinky.name = "Blinky";
+        pinky.name = "Pinky";
+        inky.name = "Inky";
+        clyde.name = "Clyde";
     }
 
     public void ResetMap()
     {
-        for(int i = 0; i < spriteRenders.Count; i++)
+        for (int i = 0; i < spriteRenders.Count; i++)
+        {
             if (spriteRenders[i].transform.localScale == Vector3.zero)
+            {
                 spriteRenders[i].transform.localScale = new Vector3(0.1f, 0.1f, 0.1f);
+                spriteRenders[i].color = Color.yellow;
 
-        for (int row = 0; row < height; row++)
-            for (int col = 0; col < width; col++)
+                int row = i / width, col = i % width;
                 if (mapData[col, row] == 2) mapData[col, row] = 0;
+            }
+        }
     }
 }
